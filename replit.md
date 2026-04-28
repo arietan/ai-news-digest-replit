@@ -1,27 +1,37 @@
-# Workspace
+# AI News Digest
 
-## Overview
+Daily AI news digest web app. Pulls AI stories from Hacker News (Algolia API), summarizes each one with Claude Haiku, then groups them into themed sections with an editorial overview written by Claude Sonnet.
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+## Architecture
 
-## Stack
+- **Frontend** (`artifacts/ai-news-digest`): React + Vite + Tailwind. Wouter routing. TanStack Query via generated `@workspace/api-client-react` hooks. Editorial design — Playfair Display serif, Inter sans, vermilion accent on warm cream.
+- **API server** (`artifacts/api-server`): Express 5 + Drizzle. Routes for digests, articles, stats. Uses Anthropic via Replit AI Integrations (no user API key needed).
+- **Database** (`lib/db`): PostgreSQL with two tables — `articles` (deduplicated, summarized news items) and `digests` (one per day, with themes + ordered article ids).
+- **Shared libs**: `@workspace/api-spec` (OpenAPI), `@workspace/api-zod` (validators), `@workspace/api-client-react` (generated React Query hooks), `@workspace/integrations-anthropic-ai` (Anthropic client + batch utils).
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+## Pages
 
-## Key Commands
+- `/` — Today's digest with themed sections, trending sidebar, stats, refresh button
+- `/article/:articleId` — Full article view with AI summary, key points, source link
+- `/archive` — Past digests grouped by month
+- `/digest/:digestId` — A specific past digest
 
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
+## API endpoints
 
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+- `GET /api/digests/today` — Latest digest with articles
+- `GET /api/digests` — List recent digests
+- `GET /api/digests/:id` — Specific digest with articles
+- `POST /api/digests/refresh` — Fetch + summarize new stories, build today's digest
+- `GET /api/articles` — Filterable article list (category, search)
+- `GET /api/articles/trending` — Top scored articles in last 7 days
+- `GET /api/articles/:id` — Single article
+- `GET /api/stats/overview` — Counts, averages, last refresh time
+- `GET /api/stats/categories` — Article counts per category
+- `GET /api/stats/sources` — Top sources by article count
+
+## Key files
+
+- `artifacts/api-server/src/lib/hackernews.ts` — Algolia HN search across AI keywords
+- `artifacts/api-server/src/lib/summarizer.ts` — Per-article summarization (Claude Haiku) + editorial composition (Claude Sonnet)
+- `artifacts/api-server/src/lib/digest-builder.ts` — Orchestrates fetch → summarize → upsert → editorial → store
+- `lib/db/src/schema/articles.ts` — Drizzle schemas for `articles` and `digests`

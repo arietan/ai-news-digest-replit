@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI News Digest API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: digests
+    description: Daily AI news digests
+  - name: articles
+    description: Individual AI news articles
+  - name: stats
+    description: Aggregate stats and trends
 paths:
   /healthz:
     get:
@@ -24,6 +30,204 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /digests/today:
+    get:
+      operationId: getTodayDigest
+      tags: [digests]
+      summary: Get today's digest
+      description: Returns the most recent daily AI news digest with curated articles.
+      responses:
+        "200":
+          description: Today's digest
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigestWithArticles"
+
+  /digests:
+    get:
+      operationId: listDigests
+      tags: [digests]
+      summary: List recent digests
+      description: Returns recent daily digests in reverse chronological order.
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 14
+      responses:
+        "200":
+          description: Recent digests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DigestSummary"
+
+  /digests/{digestId}:
+    get:
+      operationId: getDigest
+      tags: [digests]
+      summary: Get a digest by id
+      parameters:
+        - in: path
+          name: digestId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Digest with articles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigestWithArticles"
+
+  /digests/refresh:
+    post:
+      operationId: refreshDigest
+      tags: [digests]
+      summary: Refresh today's digest
+      description: Fetches the latest AI news, summarizes them, and rebuilds today's digest.
+      responses:
+        "200":
+          description: Refreshed digest
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DigestWithArticles"
+
+  /articles:
+    get:
+      operationId: listArticles
+      tags: [articles]
+      summary: List recent articles
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 30
+        - in: query
+          name: category
+          schema:
+            $ref: "#/components/schemas/ArticleCategory"
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Articles list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Article"
+
+  /articles/trending:
+    get:
+      operationId: getTrendingArticles
+      tags: [articles]
+      summary: Get trending AI articles
+      description: Top scoring articles from the last 7 days.
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 8
+      responses:
+        "200":
+          description: Trending articles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Article"
+
+  /articles/{articleId}:
+    get:
+      operationId: getArticle
+      tags: [articles]
+      summary: Get an article by id
+      parameters:
+        - in: path
+          name: articleId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Article detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Article"
+
+  /stats/overview:
+    get:
+      operationId: getStatsOverview
+      tags: [stats]
+      summary: High-level stats overview
+      description: Counts and aggregates for the dashboard.
+      responses:
+        "200":
+          description: Stats overview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsOverview"
+
+  /stats/categories:
+    get:
+      operationId: getCategoryBreakdown
+      tags: [stats]
+      summary: Breakdown of articles by category
+      responses:
+        "200":
+          description: Category counts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CategoryCount"
+
+  /stats/sources:
+    get:
+      operationId: getTopSources
+      tags: [stats]
+      summary: Top sources by article count
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 20
+            default: 8
+      responses:
+        "200":
+          description: Top sources
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SourceCount"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +238,190 @@ components:
       required:
         - status
 
+    ArticleCategory:
+      type: string
+      enum:
+        - research
+        - product
+        - industry
+        - policy
+        - opinion
+        - tools
+        - other
+
+    Article:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+        source:
+          type: string
+        author:
+          type: string
+          nullable: true
+        publishedAt:
+          type: string
+          format: date-time
+        score:
+          type: integer
+        commentsCount:
+          type: integer
+        commentsUrl:
+          type: string
+          nullable: true
+        category:
+          $ref: "#/components/schemas/ArticleCategory"
+        summary:
+          type: string
+        keyPoints:
+          type: array
+          items:
+            type: string
+        tags:
+          type: array
+          items:
+            type: string
+        readTimeMinutes:
+          type: integer
+      required:
+        - id
+        - title
+        - url
+        - source
+        - publishedAt
+        - score
+        - commentsCount
+        - category
+        - summary
+        - keyPoints
+        - tags
+        - readTimeMinutes
+
+    DigestSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        date:
+          type: string
+          format: date
+        headline:
+          type: string
+        overview:
+          type: string
+        articleCount:
+          type: integer
+        topCategory:
+          $ref: "#/components/schemas/ArticleCategory"
+        generatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - date
+        - headline
+        - overview
+        - articleCount
+        - topCategory
+        - generatedAt
+
+    DigestWithArticles:
+      type: object
+      properties:
+        id:
+          type: string
+        date:
+          type: string
+          format: date
+        headline:
+          type: string
+        overview:
+          type: string
+        themes:
+          type: array
+          items:
+            $ref: "#/components/schemas/DigestTheme"
+        articles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Article"
+        generatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - date
+        - headline
+        - overview
+        - themes
+        - articles
+        - generatedAt
+
+    DigestTheme:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        articleIds:
+          type: array
+          items:
+            type: string
+      required:
+        - title
+        - description
+        - articleIds
+
+    StatsOverview:
+      type: object
+      properties:
+        totalArticles:
+          type: integer
+        totalDigests:
+          type: integer
+        articlesToday:
+          type: integer
+        articlesThisWeek:
+          type: integer
+        averageScore:
+          type: number
+        lastRefreshedAt:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+        - totalArticles
+        - totalDigests
+        - articlesToday
+        - articlesThisWeek
+        - averageScore
+
+    CategoryCount:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/ArticleCategory"
+        count:
+          type: integer
+      required:
+        - category
+        - count
+
+    SourceCount:
+      type: object
+      properties:
+        source:
+          type: string
+        count:
+          type: integer
+        averageScore:
+          type: number
+      required:
+        - source
+        - count
+        - averageScore
